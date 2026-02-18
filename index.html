@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roamearly – Smart Tourism Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<style>
+/* ================= THEME & RESET ================= */
+:root {
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --bg: #f3f4f6;
+  --card-bg: #ffffff;
+  --text-main: #111827;
+  --text-sub: #6b7280;
+  --border: #e5e7eb;
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+body { margin: 0; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text-main); -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+
+/* ================= HEADER ================= */
+header {
+  background: var(--card-bg); padding: 15px 5%;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  display: flex; justify-content: space-between; align-items: center;
+  position: sticky; top: 0; z-index: 100;
+}
+header h1 { margin: 0; font-size: 1.5rem; color: var(--primary); letter-spacing: -0.5px; }
+
+/* ================= LAYOUT ================= */
+.container { width: 95%; max-width: 1000px; margin: 40px auto; transition: all 0.3s ease; }
+.hidden { display: none !important; }
+
+.card {
+  background: var(--card-bg); padding: 30px; border-radius: 16px;
+  box-shadow: var(--shadow); position: relative; border: 1px solid var(--border);
+}
+
+/* ================= CONTROLS ================= */
+h2 { margin-top: 0; font-weight: 700; color: var(--text-main); }
+input, select {
+  width: 100%; padding: 14px; margin: 8px 0 16px 0; border-radius: 8px; border: 1px solid #d1d5db;
+  font-family: inherit; font-size: 15px;
+  background-color: #fff;
+}
+input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+
+button {
+  width: 100%; padding: 14px; margin: 8px 0; border-radius: 8px; border: none;
+  background: var(--primary); color: white; font-weight: 600; cursor: pointer; transition: 0.2s;
+}
+button:hover { background: var(--primary-hover); transform: translateY(-1px); }
+button:disabled { background: #cbd5e1; cursor: not-allowed; transform: none; }
+.secondary { background: #e5e7eb; color: #374151; }
+.secondary:hover { background: #d1d5db; }
+
+/* Back Button */
+.back-btn { background: transparent; color: var(--text-sub); width: auto; padding: 0; margin-bottom: 20px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
+.back-btn:hover { background: transparent; color: var(--primary); }
+
+/* ================= LIST OPTIONS ================= */
+.option {
+  border: 1px solid var(--border); padding: 20px; border-radius: 12px; margin-bottom: 20px;
+  background: #fafafa; transition: 0.2s;
+}
+.option:hover { border-color: var(--primary); background: #fff; box-shadow: var(--shadow); }
+
+.hotel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.reviews-box {
+    background: #f3f4f6; border-radius: 8px; padding: 10px; margin-top: 10px;
+    font-size: 13px; color: var(--text-sub);
+}
+.review-item { 
+    display: flex; gap: 8px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #e5e7eb; 
+}
+.review-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+.stars { color: #f59e0b; font-size: 12px; }
+
+/* ================= PLANNER LAYOUT ================= */
+.plan-layout { display: grid; grid-template-columns: 2fr 1.2fr; gap: 25px; align-items: start; }
+@media (max-width: 768px) { .plan-layout { grid-template-columns: 1fr; } }
+
+/* Timeline Items */
+.timeline-item { position: relative; padding-left: 35px; margin-bottom: 25px; }
+.timeline-item::before {
+  content: ''; position: absolute; left: 0; top: 5px;
+  width: 14px; height: 14px; border-radius: 50%; background: var(--primary);
+  border: 2px solid white; box-shadow: 0 0 0 2px var(--primary);
+}
+/* Special Colors */
+.timeline-item.airport::before { background: #f59e0b; box-shadow: 0 0 0 2px #f59e0b; } 
+.timeline-item.hotel::before { background: #10b981; box-shadow: 0 0 0 2px #10b981; }
+.timeline-item.fun::before { background: #db2777; box-shadow: 0 0 0 2px #db2777; }
+.timeline-item.transport::before { background: #6366f1; box-shadow: 0 0 0 2px #6366f1; }
+
+.timeline-item::after {
+  content: ''; position: absolute; left: 7px; top: 22px;
+  width: 2px; height: calc(100% + 5px); background: #e5e7eb;
+}
+.timeline-item:last-child::after { display: none; }
+
+.time { font-weight: 700; color: var(--primary); font-size: 0.85em; display: block; margin-bottom: 4px; }
+.activity { font-size: 1.05em; color: var(--text-main); line-height: 1.4; display: block; font-weight: 500; }
+.meta { font-size: 12px; color: #6b7280; margin-top: 4px; display: block; font-weight: 500; }
+
+/* Map Container */
+#mapContainer { margin-top: 20px; padding: 10px; background: white; border-radius: 12px; border: 1px solid var(--border); }
+#map { height: 280px; width: 100%; border-radius: 8px; z-index: 1; }
+
+/* Summaries */
+.cost-box { background: white; padding: 25px; border-radius: 16px; position: sticky; top: 90px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+.cost-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; color: var(--text-sub); }
+.cost-total { display: flex; justify-content: space-between; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; font-weight: 700; font-size: 1.1em; color: var(--primary); }
+.hotel-summary { margin-top: 20px; background: #f9fafb; padding: 15px; border-radius: 10px; border: 1px solid var(--border); }
+.hotel-summary img { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; }
+
+/* Transport Selection */
+.transport-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+.transport-card { 
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 5px; text-align: center; cursor: pointer; transition: 0.2s;
+    background: #f9fafb;
+}
+.transport-card:hover { background: white; border-color: var(--primary); }
+.transport-card.active { background: #ecfdf5; border-color: #10b981; color: #047857; box-shadow: 0 0 0 1px #10b981; }
+.t-icon { font-size: 20px; display: block; margin-bottom: 5px; }
+.t-name { font-size: 11px; font-weight: 700; display: block; }
+.t-price { font-size: 10px; color: var(--text-sub); display: block; margin-top: 2px; }
+
+/* Loader */
+.loader-overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(255,255,255,0.96); z-index: 50; display: flex;
+    justify-content: center; align-items: center; border-radius: 16px;
+    flex-direction: column; gap: 10px; font-weight: 600; color: var(--primary); text-align: center;
+}
+</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="location.reload()">
+    <span style="font-size:24px">🌍</span>
+    <h1 style="display:inline">Roamearly</h1>
+  </div>
+  <span>Smart Tourism Guide</span>
+</header>
+
+<div class="container" id="authChoice">
+  <div class="card" style="text-align:center; padding: 50px 30px;">
+    <h2>Welcome to Roamearly</h2>
+    <p style="color:var(--text-sub); margin-bottom:30px">Complete Itinerary: Flights, Hotels, Maps, Food & Real Attractions.</p>
+    <button onclick="showLogin()">Login</button>
+    <button class="secondary" onclick="showSignup()">Sign Up</button>
+    <p style="margin:15px 0; font-size:14px; color:#9ca3af">- OR -</p>
+    <button style="background:transparent; border:1px solid #d1d5db; color:#374151" onclick="guest()">Continue as Guest</button>
+  </div>
+</div>
+
+<div class="container hidden" id="loginBox">
+  <div class="card">
+    <button class="back-btn" onclick="goBack('loginBox', 'authChoice')">⬅ Back</button>
+    <h2>Login</h2>
+    <input id="loginEmail" placeholder="Email Address">
+    <input id="loginPassword" type="password" placeholder="Password">
+    <button onclick="login()">Sign In</button>
+  </div>
+</div>
+
+<div class="container hidden" id="signupBox">
+  <div class="card">
+    <button class="back-btn" onclick="goBack('signupBox', 'authChoice')">⬅ Back</button>
+    <h2>Create Account</h2>
+    <input id="signupName" placeholder="Full Name">
+    <input id="signupEmail" placeholder="Email Address">
+    <input id="signupPassword" type="password" placeholder="Create Password">
+    <button onclick="signup()">Sign Up</button>
+  </div>
+</div>
+
+<div class="container hidden" id="home">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+        <h2 style="margin:0">Hello, <span id="userName" style="color:var(--primary)"></span> 👋</h2>
+        <button class="secondary" style="width:auto;padding:8px 16px;font-size:13px;margin:0" onclick="logout()">Logout</button>
+    </div>
+    
+    <label style="font-size:14px;font-weight:600;color:var(--text-sub)">Trip Details</label>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px">
+      <div>
+         <label style="font-size:12px;color:var(--text-sub);display:block;margin-bottom:5px">Traveling From</label>
+         <div style="display: flex; gap: 8px;">
+             <input id="fromCity" placeholder="Source City (e.g., London)" style="margin-top:0; flex-grow: 1;">
+             <button onclick="getUserLocation()" style="margin-top:0; width: auto; padding: 0 15px; background: #e5e7eb; color: #374151; font-size: 20px;" title="Use my current location">📍</button>
+         </div>
+      </div>
+      <div>
+         <label style="font-size:12px;color:var(--text-sub);display:block;margin-bottom:5px">Traveling To (Select Supported City)</label>
+         <select id="toCity" style="margin-top:0">
+            <option value="" disabled selected>Select Destination</option>
+            </select>
+      </div>
+    </div>
+    <input id="days" type="number" min="1" placeholder="Number of Days (Any Duration)">
+
+    <label style="font-size:14px;font-weight:600;color:var(--text-sub)">Preferred Currency</label>
+    <select id="currencySelect">
+      <option value="INR">Indian Rupee (₹) - Mumbai, Delhi, Goa</option>
+      <option value="USD">US Dollar ($) - New York, Las Vegas, Miami</option>
+      <option value="EUR">Euro (€) - Paris, Rome, Berlin, Amsterdam</option>
+      <option value="GBP">Pound Sterling (£) - London</option>
+      <option value="AED">UAE Dirham (AED) - Dubai</option>
+      <option value="CAD">Canadian Dollar (C$) - Toronto</option>
+      <option value="AUD">Australian Dollar (A$) - Sydney</option>
+      <option value="SGD">Singapore Dollar (S$) - Singapore</option>
+      <option value="JPY">Japanese Yen (¥) - Tokyo, Kyoto</option>
+      <option value="CNY">Chinese Yuan (¥) - Beijing, Shanghai</option>
+      <option value="KRW">South Korean Won (₩) - Seoul</option>
+      <option value="THB">Thai Baht (฿) - Bangkok</option>
+      <option value="MYR">Malaysian Ringgit (RM) - Kuala Lumpur</option>
+      <option value="IDR">Indonesian Rupiah (Rp) - Bali</option>
+      <option value="HKD">Hong Kong Dollar (HK$) - Hong Kong</option>
+      <option value="TRY">Turkish Lira (₺) - Istanbul</option>
+      <option value="EGP">Egyptian Pound (E£) - Cairo</option>
+      <option value="ZAR">South African Rand (R) - Cape Town</option>
+      <option value="BRL">Brazilian Real (R$) - Rio de Janeiro</option>
+      <option value="CZK">Czech Koruna (Kč) - Prague</option>
+      <option value="HUF">Hungarian Forint (Ft) - Budapest</option>
+      <option value="PHP">Philippine Peso (₱) - Manila</option>
+      <option value="ARS">Argentine Peso ($) - Buenos Aires</option>
+      <option value="CHF">Swiss Franc (Fr) - Zurich</option>
+      <option value="VND">Vietnamese Dong (₫) - Hanoi</option>
+      <option value="TWD">New Taiwan Dollar (NT$) - Taipei</option>
+      <option value="MXN">Mexican Peso ($) - Mexico City</option>
+      <option value="PEN">Peruvian Sol (S/) - Lima</option>
+    </select>
+
+    <button onclick="goToHotels()" style="margin-top:20px">Find Best Deals ➔</button>
+  </div>
+</div>
+
+<div class="container hidden" id="hotels">
+  <div class="card">
+    <button class="back-btn" onclick="goBack('hotels', 'home')">⬅ Back</button>
+    <h2>Select Hotel</h2>
+    <p style="color:var(--text-sub);margin-top:-10px;margin-bottom:20px">Choose where you'd like to stay (Deals Refresh Daily)</p>
+    <div id="hotelLoading" style="text-align:center; padding:30px; display:none; color:var(--primary);">
+        <span style="font-size:30px">🏨</span><br><b>Finding Real Hotels...</b>
+    </div>
+    <div id="hotelOptions"></div>
+  </div>
+</div>
+
+<div class="container hidden" id="flights">
+  <div class="card">
+    <button class="back-btn" onclick="goBack('flights', 'hotels')">⬅ Back</button>
+    <h2>Select Flights</h2>
+    <div id="flightOptions"></div>
+    <div id="loadingOverlay" class="loader-overlay hidden">
+        <span style="font-size:40px">✈️</span>
+        <span>Planning Logistics...</span>
+        <span style="font-size:12px;color:#666">Fetching Real Attractions & Events in <span id="loadCityName"></span></span>
+    </div>
+    <button onclick="confirmFlights()" style="margin-top:20px">Generate Itinerary ➔</button>
+  </div>
+</div>
+
+<div class="container hidden" id="plan">
+  <div class="plan-layout">
+
+    <div class="card">
+      <div style="text-align:center; border-bottom:1px solid #f3f4f6; padding-bottom:15px; margin-bottom:20px;">
+         <h2 style="font-size:2rem; margin:0;">Day <span id="dayNum">1</span></h2>
+      </div>
+      
+      <div id="dayContainer"></div>
+
+      <div id="mapContainer">
+        <h4 style="margin:0 0 10px 0; color:var(--text-sub); font-size:12px; text-transform:uppercase;">📍 Route Map (English)</h4>
+        <div id="map"></div>
+      </div>
+
+      <div class="nav-buttons" id="navBtns" style="margin-top:20px"></div>
+      <div id="regenContainer" style="margin-top:15px"></div>
+    </div>
+
+    <div class="cost-box">
+      <div id="costBox"></div>
+      <div id="hotelSummary" class="hotel-summary"></div>
+      
+      <div id="foodGuide" style="margin-top:20px; padding-top:20px; border-top:1px solid #eee;"></div>
+
+      <div class="converter" style="margin-top:20px; padding-top:20px; border-top:1px solid #eee;">
+        <h3 style="font-size:16px; margin-bottom:10px;">💱 Currency Converter</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <select id="fromCur" onchange="convertCurrency()">
+                <option value="INR">₹ INR</option>
+                <option value="USD">$ USD</option>
+                <option value="EUR">€ EUR</option>
+                <option value="GBP">£ GBP</option>
+                <option value="AED">AED</option>
+                <option value="CAD">C$ CAD</option>
+                <option value="AUD">A$ AUD</option>
+                <option value="SGD">S$ SGD</option>
+                <option value="JPY">¥ JPY</option>
+                <option value="KRW">₩ KRW</option>
+                <option value="THB">฿ THB</option>
+                <option value="CNY">¥ CNY</option>
+                <option value="CHF">Fr CHF</option>
+                <option value="VND">₫ VND</option>
+                <option value="MXN">$ MXN</option>
+            </select>
+            <select id="toCur" onchange="convertCurrency()">
+                <option value="USD">$ USD</option>
+                <option value="INR">₹ INR</option>
+                <option value="EUR">€ EUR</option>
+                <option value="GBP">£ GBP</option>
+                <option value="AED">AED</option>
+                <option value="CAD">C$ CAD</option>
+                <option value="AUD">A$ AUD</option>
+                <option value="SGD">S$ SGD</option>
+                <option value="JPY">¥ JPY</option>
+                <option value="KRW">₩ KRW</option>
+                <option value="THB">฿ THB</option>
+                <option value="CNY">¥ CNY</option>
+                <option value="CHF">Fr CHF</option>
+                <option value="VND">₫ VND</option>
+                <option value="MXN">$ MXN</option>
+                <option value="PEN">S/ PEN</option>
+                <option value="TWD">NT$ TWD</option>
+                <option value="ARS">$ ARS</option>
+                <option value="PHP">₱ PHP</option>
+            </select>
+        </div>
+        <div style="font-size:11px;color:#666;margin-top:5px;margin-bottom:5px">Tip: Supports Major Currencies</div>
+        <input id="amount" placeholder="Amount" oninput="convertCurrency()">
+        <p id="conversionResult" style="font-weight:700;color:var(--primary);text-align:right;margin:0;min-height:20px"></p>
+      </div>
+
+      <div style="margin-top:20px; padding-top:20px; border-top:1px solid #eee;">
+         <h3 style="font-size:16px; margin-bottom:10px;">🚖 Transport Mode</h3>
+         <div id="transportSelector" class="transport-grid"></div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const currencyData = { 
+    INR: { rate: 1, symbol: "₹" }, 
+    USD: { rate: 0.012, symbol: "$" }, 
+    EUR: { rate: 0.011, symbol: "€" }, 
+    GBP: { rate: 0.0095, symbol: "£" },
+    AED: { rate: 0.044, symbol: "AED " }, 
+    CAD: { rate: 0.016, symbol: "C$" },
+    AUD: { rate: 0.018, symbol: "A$" },
+    SGD: { rate: 0.016, symbol: "S$" },
+    JPY: { rate: 1.80, symbol: "¥" },
+    CNY: { rate: 0.086, symbol: "¥" },
+    KRW: { rate: 16.5, symbol: "₩" },
+    THB: { rate: 0.42, symbol: "฿" },
+    MYR: { rate: 0.054, symbol: "RM " },
+    IDR: { rate: 190, symbol: "Rp " },
+    HKD: { rate: 0.093, symbol: "HK$" },
+    TRY: { rate: 0.40, symbol: "₺" },
+    EGP: { rate: 0.58, symbol: "E£" },
+    ZAR: { rate: 0.21, symbol: "R" },
+    BRL: { rate: 0.068, symbol: "R$" },
+    CZK: { rate: 0.28, symbol: "Kč" },
+    HUF: { rate: 4.3, symbol: "Ft" },
+    PHP: { rate: 0.69, symbol: "₱" }, 
+    ARS: { rate: 12.0, symbol: "$" }, 
+    CHF: { rate: 0.010, symbol: "Fr" }, 
+    VND: { rate: 300, symbol: "₫" }, 
+    TWD: { rate: 0.38, symbol: "NT$" }, 
+    MXN: { rate: 0.24, symbol: "$" }, 
+    PEN: { rate: 0.045, symbol: "S/" } 
+};
+
+const weatherTypes = [ {type:"Sunny",emoji:"☀️",min:27,max:33}, {type:"Rainy",emoji:"🌧️",min:20,max:26}, {type:"Cloudy",emoji:"☁️",min:20,max:26} ];
+
+const AIRLINES = ["Emirates", "Delta Air Lines", "British Airways", "Indigo", "Qatar Airways", "Lufthansa", "Singapore Airlines", "Air France", "United Airlines", "Etihad Airways", "Air India", "KLM"];
+
+const RESTAURANT_FILLERS = ["The Rusty Spoon", "Golden Plate Bistro", "City Corner Cafe", "Mama's Kitchen", "The Hungry Traveler", "Sky Lounge Dining", "Ocean Blue Grill", "Urban Spice", "Midnight Bistro", "The Daily Grind", "Saffron House", "Olive Garden Patio", "The Red Pepper", "Fusion Deck", "Street Side Eats", "The Velvet Fork", "Harbor View Cafe", "Royal Feast", "Spicy Lane", "The Breakfast Club"];
+const ATTRACTION_FILLERS = ["City Heritage Museum", "Grand Public Park", "The Old Library", "Victory Monument", "St. Peter's Cathedral", "Botanical Conservatory", "Riverfront Walkway", "Modern Art Center", "Science & Tech Hub", "Skyline Observation Deck", "Historic Market Square", "Royal Palace Gardens", "The Great Plaza", "National History Museum", "Opera House", "City Zoo & Aquarium", "Peace Memorial", "Grand Central Station", "Sunset Point", "Old Town Fort"];
+
+const HOTEL_IMAGES = [
+ "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb",
+ "https://images.unsplash.com/photo-1566073771259-6a8506099945",
+ "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa",
+ "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4",
+ "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6",
+ "https://images.unsplash.com/photo-1584132967334-10e028bd69f7",
+ "https://images.unsplash.com/photo-1611892440504-42a792e24d32",
+ "https://images.unsplash.com/photo-1618773928121-c32242e63f39",
+ "https://images.unsplash.com/photo-1590490360182-c33d57733427",
+ "https://images.unsplash.com/photo-1564501049412-61c2a3083791",
+ "https://images.unsplash.com/photo-1529290130-4cdf36e21344",
+ "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9",
+ "https://images.unsplash.com/photo-1590073242678-70ee3fc28e8e",
+ "https://images.unsplash.com/photo-1445019980597-93fa8acb246c",
+ "https://images.unsplash.com/photo-1571896349842-6e53ce41e887"
+];
+
+const FALLBACK_HOTELS = [
+ {name:"Aurora Stay", price:12500},
+ {name:"Golden Palm Resort", price:14800},
+ {name:"Skyline View Suites", price:16700},
+ {name:"The Urban Boutique", price:9800},
+ {name:"Royal Heritage Hotel", price:21000}
+];
+
+const REVIEWS_POOL = [
+    {user: "Alex M.", text: "Absolutely loved the breakfast! 🥐"},
+    {user: "Sarah J.", text: "Great location, close to everything. 🏙️"},
+    {user: "David K.", text: "Clean rooms and friendly staff. ⭐⭐⭐⭐⭐"},
+    {user: "Emily R.", text: "Bed was super comfortable. 🛌"},
+    {user: "Michael T.", text: "View from the room was stunning! 🌅"},
+    {user: "Priya S.", text: "Service was top-notch. Highly recommend. 👍"}
+];
+
+const COSTS = { LUNCH: 800, DINNER: 1200, ENTRY: 600, ACTIVITY: 1000 };
+
+const TRANSPORT_OPTS = [
+    { name: "Van (12)", icon: "🚐", rate: 60 },
+    { name: "SUV (7)", icon: "🚙", rate: 35 },
+    { name: "Sedan (5)", icon: "🚗", rate: 20 }
+];
+
+const FAMOUS_CITIES = {
+    // === NORTH AMERICA ===
+    "new york": { lat: 40.712, lon: -74.006, food: ["New York Style Pizza 🍕", "Bagel with Lox 🥯", "New York Cheesecake 🍰"], attractions: ["Statue of Liberty", "Central Park", "Empire State Building", "Times Square", "Brooklyn Bridge", "MoMA"], fun: ["Broadway Show", "High Line Walk", "Top of the Rock Sunset"] },
+    "las vegas": { lat: 36.169, lon: -115.139, food: ["Prime Rib Buffet 🍖", "Shrimp Cocktail 🍤", "Gourmet Burgers 🍔"], attractions: ["The Strip", "Bellagio Fountains", "Fremont Street Experience", "The Venetian Canals", "High Roller Observation Wheel"], fun: ["Cirque du Soleil Show", "Casino Hopping", "Grand Canyon Helicopter Tour"] },
+    "los angeles": { lat: 34.052, lon: -118.243, food: ["French Dip Sandwich 🥪", "Korean BBQ Tacos 🌮", "In-N-Out Burger 🍔"], attractions: ["Hollywood Sign", "Santa Monica Pier", "Griffith Observatory", "Walk of Fame", "Getty Center"], fun: ["Universal Studios Hollywood", "Warner Bros. Studio Tour", "Sunset Boulevard Drive"] },
+    "miami": { lat: 25.761, lon: -80.191, food: ["Cuban Sandwich 🥪", "Stone Crabs 🦀", "Key Lime Pie 🥧"], attractions: ["South Beach", "Art Deco District", "Vizcaya Museum", "Wynwood Walls", "Little Havana"], fun: ["Speedboat Tour", "Everglades Airboat Ride", "Ocean Drive Nightlife"] },
+    "san francisco": { lat: 37.774, lon: -122.419, food: ["Clam Chowder in Bread Bowl 🍲", "Mission Burrito 🌯", "Dungeness Crab 🦀"], attractions: ["Golden Gate Bridge", "Alcatraz Island", "Fisherman's Wharf", "Pier 39", "Lombard Street"], fun: ["Cable Car Ride", "Chinatown Walking Tour", "Sunset Catamaran Cruise"] },
+    "toronto": { lat: 43.651, lon: -79.383, food: ["Poutine 🍟", "Peameal Bacon Sandwich 🥓", "Butter Tart 🥧"], attractions: ["CN Tower", "Royal Ontario Museum", "Ripley's Aquarium", "Casa Loma", "Distillery District"], fun: ["Toronto Island Ferry", "Kensington Market Food Walk", "Hockey Hall of Fame"] },
+    "chicago": { lat: 41.878, lon: -87.629, food: ["Deep Dish Pizza 🍕", "Chicago Style Hot Dog 🌭", "Italian Beef Sandwich 🥪"], attractions: ["Cloud Gate (The Bean)", "Willis Tower Skydeck", "Navy Pier", "Millennium Park", "Art Institute of Chicago"], fun: ["Architecture River Cruise", "Comedy Club at Second City", "Lakefront Trail Bike Ride"] },
+    "boston": { lat: 42.360, lon: -71.058, food: ["Clam Chowder 🍲", "Lobster Roll 🦞", "Boston Cream Pie 🍰"], attractions: ["Freedom Trail", "Faneuil Hall Marketplace", "Fenway Park", "Boston Common", "USS Constitution"], fun: ["Whale Watching Cruise", "Harvard University Tour", "Duck Boat Tour"] },
+    "honolulu": { lat: 21.306, lon: -157.858, food: ["Poke Bowl 🥗", "Kalua Pig 🐖", "Shave Ice 🍧"], attractions: ["Waikiki Beach", "Pearl Harbor Memorial", "Diamond Head Crater", "Iolani Palace", "Hanauma Bay"], fun: ["Surfing Lesson", "Luau & Hula Show", "Sunset Catamaran Sail"] },
+    "mexico city": { lat: 19.432, lon: -99.133, food: ["Tacos Al Pastor 🌮", "Mole Poblano 🍛", "Churros 🥨"], attractions: ["Zócalo", "Frida Kahlo Museum", "Chapultepec Castle", "Palace of Fine Arts", "Teotihuacan Pyramids"], fun: ["Lucha Libre Wrestling", "Xochimilco Boat Ride", "Street Food Tour"] },
+
+    // === EUROPE ===
+    "london": { lat: 51.507, lon: -0.127, food: ["Fish & Chips 🐟", "Sunday Roast 🍖", "Chicken Tikka Masala 🍛"], attractions: ["London Eye", "Tower of London", "British Museum", "Buckingham Palace", "Hyde Park", "The Shard"], fun: ["Thames River Cruise", "Covent Garden Street Performers", "Soho Jazz Club"] },
+    "paris": { lat: 48.856, lon: 2.352, food: ["Croissant & Coffee 🥐", "Escargots 🐌", "Macarons 🍪"], attractions: ["Eiffel Tower", "Louvre Museum", "Arc de Triomphe", "Notre-Dame Cathedral", "Sacré-Cœur", "Musée d'Orsay"], fun: ["Seine Sunset Cruise", "Montmartre Walking Tour", "Moulin Rouge Show"] },
+    "rome": { lat: 41.902, lon: 12.496, food: ["Carbonara Pasta 🍝", "Pizza al Taglio 🍕", "Gelato 🍦"], attractions: ["Colosseum", "Pantheon", "Trevi Fountain", "Roman Forum", "Vatican Museums"], fun: ["Trastevere Food Tour", "Spanish Steps at Sunset", "Tiber River Walk"] },
+    "venice": { lat: 45.440, lon: 12.315, food: ["Sarde in Saor 🐟", "Cicchetti (Tapas) 🥖", "Tiramisu 🍰"], attractions: ["St. Mark's Basilica", "Doge's Palace", "Rialto Bridge", "Grand Canal", "Bridge of Sighs"], fun: ["Gondola Ride", "Murano Glass Blowing Demo", "Vaporetto Water Bus Tour"] },
+    "athens": { lat: 37.983, lon: 23.727, food: ["Moussaka 🍆", "Souvlaki Gyros 🥙", "Greek Salad 🥗"], attractions: ["Acropolis", "Parthenon", "Plaka District", "Ancient Agora", "Panathenaic Stadium"], fun: ["Rooftop Dinner with Acropolis View", "Monastiraki Flea Market", "Mount Lycabettus Sunset"] },
+    "barcelona": { lat: 41.385, lon: 2.173, food: ["Paella 🥘", "Tapas & Jamón 🥓", "Churros with Chocolate 🍫"], attractions: ["Sagrada Família", "Park Güell", "Casa Batlló", "La Rambla", "Gothic Quarter"], fun: ["Flamenco Show", "Barceloneta Beach Sunset", "Tapas & Wine Tour"] },
+    "amsterdam": { lat: 52.367, lon: 4.904, food: ["Stroopwafel 🧇", "Raw Herring 🐟", "Bitterballen 🧆"], attractions: ["Rijksmuseum", "Van Gogh Museum", "Anne Frank House", "Vondelpark", "Dam Square"], fun: ["Canal Boat Cruise", "Heineken Experience", "Red Light District Tour"] },
+    "vienna": { lat: 48.208, lon: 16.373, food: ["Wiener Schnitzel 🥩", "Sachertorte 🍰", "Apfelstrudel 🥧"], attractions: ["Schönbrunn Palace", "St. Stephen's Cathedral", "Hofburg", "Belvedere Palace", "Prater Park"], fun: ["Classical Music Concert", "Coffee House Culture Tour", "Ferris Wheel Ride"] },
+    "prague": { lat: 50.075, lon: 14.437, food: ["Trdelník (Chimney Cake) 🥖", "Beef Goulash 🍲", "Fried Cheese 🧀"], attractions: ["Charles Bridge", "Prague Castle", "Old Town Square", "Astronomical Clock", "St. Vitus Cathedral"], fun: ["Vltava River Cruise", "Medieval Dungeon Tour", "Beer Spa Experience"] },
+    "budapest": { lat: 47.497, lon: 19.040, food: ["Goulash Soup 🥣", "Lángos (Fried Dough) 🍕", "Chicken Paprikash 🍗"], attractions: ["Hungarian Parliament", "Fisherman's Bastion", "Buda Castle", "Chain Bridge", "St. Stephen's Basilica"], fun: ["Széchenyi Thermal Baths", "Danube Night Cruise", "Ruin Bar Pub Crawl"] },
+    "lisbon": { lat: 38.722, lon: -9.139, food: ["Pastel de Nata 🥧", "Bacalhau (Cod) 🐟", "Grilled Sardines 🐟"], attractions: ["Belém Tower", "Jerónimos Monastery", "Castelo de São Jorge", "Praca do Comercio", "Tram 28"], fun: ["Fado Music Dinner", "Pastel de Nata Tasting", "Alfama Walking Tour"] },
+    "berlin": { lat: 52.520, lon: 13.405, food: ["Currywurst 🌭", "Döner Kebab 🥙", "Schnitzel 🥩"], attractions: ["Brandenburg Gate", "Reichstag Building", "East Side Gallery", "Museum Island", "Checkpoint Charlie"], fun: ["River Spree Cruise", "TV Tower Observation Deck", "Berlin Wall Bike Tour"] },
+    "munich": { lat: 48.135, lon: 11.582, food: ["Weisswurst (Sausage) 🌭", "Pretzel 🥨", "Apple Strudel 🥧"], attractions: ["Marienplatz", "Nymphenburg Palace", "English Garden", "BMW Welt", "Viktualienmarkt"], fun: ["Beer Hall Experience (Hofbräuhaus)", "Olympiapark Roof Climb", "Isar River Rafting"] },
+    "dublin": { lat: 53.349, lon: -6.260, food: ["Irish Stew 🍲", "Soda Bread 🍞", "Guinness Beef Pie 🥧"], attractions: ["Guinness Storehouse", "Trinity College Library", "St. Patrick's Cathedral", "Dublin Castle", "Temple Bar District"], fun: ["Traditional Pub Crawl", "Whiskey Distillery Tour", "River Liffey Kayaking"] },
+    "madrid": { lat: 40.416, lon: -3.703, food: ["Churros con Chocolate 🍫", "Bocadillo de Calamares 🥪", "Tortilla Española 🍳"], attractions: ["Royal Palace of Madrid", "Prado Museum", "Retiro Park", "Plaza Mayor", "Puerta del Sol"], fun: ["Flamenco Show", "Santiago Bernabéu Stadium Tour", "Tapas Crawl in La Latina"] },
+    "zurich": { lat: 47.376, lon: 8.541, food: ["Cheese Fondue 🧀", "Rösti 🥔", "Zürcher Geschnetzeltes 🍛"], attractions: ["Old Town (Altstadt)", "Lake Zurich", "Grossmünster", "Bahnhofstrasse", "Swiss National Museum"], fun: ["Lindt Home of Chocolate Tour", "Uetliberg Mountain Train", "Limmat River Cruise"] },
+
+    // === ASIA & PACIFIC ===
+    "dubai": { lat: 25.204, lon: 55.270, food: ["Shawarma 🌯", "Al Harees 🍲", "Kunafa 🍮"], attractions: ["Burj Khalifa", "The Dubai Mall", "Burj Al Arab", "Dubai Frame", "Palm Jumeirah"], fun: ["Desert Safari", "Dubai Fountain Show", "Marina Dhow Cruise"] },
+    "tokyo": { lat: 35.676, lon: 139.650, food: ["Sushi & Sashimi 🍣", "Ramen Noodles 🍜", "Tempura 🍤"], attractions: ["Tokyo Tower", "Senso-ji Temple", "Shibuya Crossing", "Meiji Shrine", "Tokyo Skytree"], fun: ["Shinjuku Nightlife Tour", "Robot Restaurant", "Karaoke Night"] },
+    "seoul": { lat: 37.566, lon: 126.978, food: ["Korean BBQ 🥩", "Kimchi & Bibimbap 🍲", "Tteokbokki 🌶️"], attractions: ["Gyeongbokgung Palace", "N Seoul Tower", "Bukchon Hanok Village", "Myeongdong", "Changdeokgung"], fun: ["Street Food Tour", "Han River Picnic", "K-Pop Experience"] },
+    "bangkok": { lat: 13.756, lon: 100.501, food: ["Pad Thai 🍜", "Tom Yum Goong 🦐", "Mango Sticky Rice 🥭"], attractions: ["Grand Palace", "Wat Arun", "Wat Phra Kaew", "Jim Thompson House", "Lumphini Park"], fun: ["Chao Phraya Dinner Cruise", "Chatuchak Market Shopping", "Tuk-Tuk Night Tour"] },
+    "singapore": { lat: 1.352, lon: 103.819, food: ["Hainanese Chicken Rice 🍚", "Chili Crab 🦀", "Laksa 🍜"], attractions: ["Marina Bay Sands", "Gardens by the Bay", "Sentosa Island", "Universal Studios", "Singapore Flyer", "Merlion Park"], fun: ["Night Safari", "Clarke Quay River Cruise", "Hawker Center Food Tour"] },
+    "hong kong": { lat: 22.319, lon: 114.169, food: ["Dim Sum 🥟", "Roast Goose 🍖", "Egg Waffle 🧇"], attractions: ["Victoria Peak", "Tian Tan Buddha", "Star Ferry", "Hong Kong Disneyland", "Temple Street Night Market"], fun: ["Symphony of Lights Show", "Dim Sum Tasting", "Ngong Ping 360 Cable Car"] },
+    "bali": { lat: -8.340, lon: 115.092, food: ["Nasi Goreng 🍛", "Babi Guling 🐖", "Satay Lilit 🍢"], attractions: ["Uluwatu Temple", "Sacred Monkey Forest", "Tegallalang Rice Terrace", "Tanah Lot", "Besakih Temple"], fun: ["Surfing Lesson", "Beach Club Sunset", "Traditional Balinese Spa"] },
+    "kuala lumpur": { lat: 3.139, lon: 101.686, food: ["Nasi Lemak 🍚", "Roti Canai 🥞", "Satay 🍢"], attractions: ["Petronas Twin Towers", "Batu Caves", "KL Tower", "Merdeka Square", "Thean Hou Temple"], fun: ["Jalan Alor Food Walk", "KLCC Park Fountain Show", "Canopy Walk at Eco Park"] },
+    "sydney": { lat: -33.868, lon: 151.209, food: ["Meat Pie 🥧", "Barramundi Fish 🐟", "Pavlova 🎂"], attractions: ["Sydney Opera House", "Sydney Harbour Bridge", "Bondi Beach", "Royal Botanic Garden", "Taronga Zoo"], fun: ["Manly Ferry Ride", "Surfing Lesson at Bondi", "Darling Harbour Fireworks"] },
+    "kyoto": { lat: 35.011, lon: 135.768, food: ["Kaiseki (Multi-course) 🍱", "Matcha Sweets 🍵", "Yudofu (Tofu) 🍲"], attractions: ["Fushimi Inari Shrine", "Kinkaku-ji (Golden Pavilion)", "Arashiyama Bamboo Grove", "Kiyomizu-dera", "Nijo Castle"], fun: ["Tea Ceremony", "Gion Geisha District Walk", "Rickshaw Ride"] },
+    "beijing": { lat: 39.904, lon: 116.407, food: ["Peking Duck 🦆", "Zha Jiang Mian (Noodles) 🍜", "Dumplings (Jiaozi) 🥟"], attractions: ["The Forbidden City", "Great Wall of China (Mutianyu)", "Temple of Heaven", "Summer Palace", "Tiananmen Square"], fun: ["Hutong Rickshaw Tour", "Kung Fu Show", "798 Art District Walk"] },
+    "shanghai": { lat: 31.230, lon: 121.473, food: ["Xiao Long Bao (Soup Dumplings) 🥟", "Hairy Crab 🦀", "Sheng Jian Bao 🍞"], attractions: ["The Bund", "Yu Garden", "Oriental Pearl Tower", "Shanghai Tower", "Nanjing Road"], fun: ["Huangpu River Night Cruise", "Maglev Train Ride", "Disneyland Shanghai"] },
+    "hanoi": { lat: 21.028, lon: 105.854, food: ["Pho (Noodle Soup) 🍜", "Banh Mi 🥖", "Egg Coffee ☕"], attractions: ["Old Quarter", "Hoan Kiem Lake", "Ha Long Bay (Day Trip)", "Temple of Literature", "Ho Chi Minh Mausoleum"], fun: ["Water Puppet Show", "Street Food Walking Tour", "Cyclo Ride"] },
+    "taipei": { lat: 25.033, lon: 121.565, food: ["Beef Noodle Soup 🍜", "Bubble Tea 🧋", "Pineapple Cake 🍍"], attractions: ["Taipei 101", "Chiang Kai-shek Memorial Hall", "Longshan Temple", "National Palace Museum", "Elephant Mountain"], fun: ["Shilin Night Market", "Maokong Gondola", "Hot Springs in Beitou"] },
+    "manila": { lat: 14.599, lon: 120.984, food: ["Adobo 🍗", "Sinigang 🍲", "Halo-Halo 🍧"], attractions: ["Intramuros (Walled City)", "Rizal Park", "Fort Santiago", "San Agustin Church", "Manila Ocean Park"], fun: ["Bamboo Bike Tour", "Manila Bay Sunset Cruise", "Binondo Food Crawl"] },
+
+    // === AFRICA, MIDDLE EAST & OTHERS ===
+    "cairo": { lat: 30.044, lon: 31.235, food: ["Koshary 🍛", "Falafel (Ta'ameya) 🧆", "Umm Ali 🍮"], attractions: ["Pyramids of Giza", "Great Sphinx", "Egyptian Museum", "Cairo Citadel", "Khan el-Khalili"], fun: ["Nile River Felucca Ride", "Sound and Light Show", "Old Cairo Walking Tour"] },
+    "cape town": { lat: -33.924, lon: 18.424, food: ["Bobotie 🥧", "Bunny Chow 🍞", "Biltong 🥩"], attractions: ["Table Mountain", "Robben Island", "V&A Waterfront", "Kirstenbosch Gardens", "Cape Point"], fun: ["Penguin Viewing at Boulders", "Wine Tram in Franschhoek", "Sunset Champagne Cruise"] },
+    "istanbul": { lat: 41.008, lon: 28.978, food: ["Doner Kebab 🥙", "Baklava 🍯", "Turkish Delight 🍬"], attractions: ["Hagia Sophia", "Blue Mosque", "Topkapi Palace", "Basilica Cistern", "Galata Tower"], fun: ["Bosphorus Strait Cruise", "Grand Bazaar Shopping", "Turkish Bath Experience"] },
+    "buenos aires": { lat: -34.603, lon: -58.381, food: ["Asado (Steak) 🥩", "Empanadas 🥟", "Dulce de Leche 🍮"], attractions: ["Obelisco", "Plaza de Mayo", "Recoleta Cemetery", "La Boca (Caminito)", "Teatro Colón"], fun: ["Tango Show & Dinner", "San Telmo Sunday Market", "Puerto Madero Walk"] },
+    "lima": { lat: -12.046, lon: -77.042, food: ["Ceviche 🐟", "Lomo Saltado 🥩", "Pisco Sour 🍸"], attractions: ["Plaza Mayor", "Larco Museum", "Huaca Pucllana", "Miraflores Boardwalk", "Barranco District"], fun: ["Paragliding over Coast", "Magic Water Circuit", "Peruvian Cooking Class"] },
+    "rio de janeiro": { lat: -22.906, lon: -43.172, food: ["Feijoada (Black Bean Stew) 🍛", "Pão de Queijo 🧀", "Brigadeiro 🍫"], attractions: ["Christ the Redeemer", "Sugarloaf Mountain", "Copacabana Beach", "Ipanema Beach", "Selarón Steps"], fun: ["Samba Show", "Favela Cultural Tour", "Hang Gliding"] },
+
+    // === INDIAN CITIES (MAJOR HUBS) ===
+    "mumbai": { lat: 19.076, lon: 72.877, food: ["Vada Pav 🍔", "Pav Bhaji 🥘", "Bombay Sandwich 🥪"], attractions: ["Gateway of India", "Marine Drive", "Elephanta Caves", "Chhatrapati Shivaji Terminus", "Haji Ali Dargah", "Siddhivinayak Temple"], fun: ["Juhu Beach Sunset", "Colaba Causeway Shopping", "Bollywood Film City Tour"] },
+    "delhi": { lat: 28.613, lon: 77.209, food: ["Butter Chicken 🍗", "Chole Bhature 🍛", "Street Chaat 🍘"], attractions: ["Red Fort", "India Gate", "Qutub Minar", "Humayun's Tomb", "Lotus Temple", "Akshardham Temple"], fun: ["Chandni Chowk Food Walk", "Hauz Khas Village Nightlife", "Dilli Haat Crafts Market"] },
+    "bangalore": { lat: 12.971, lon: 77.594, food: ["Masala Dosa 🥞", "Filter Coffee ☕", "Mysore Pak 🍰"], attractions: ["Bangalore Palace", "Lalbagh Botanical Garden", "Cubbon Park", "ISKCON Temple", "Tipu Sultan's Summer Palace", "Vidhana Soudha"], fun: ["MG Road Shopping", "Microbrewery Hopping in Indiranagar", "Bannerghatta Safari"] },
+    "hyderabad": { lat: 17.385, lon: 78.486, food: ["Hyderabadi Biryani 🍚", "Haleem 🍲", "Qubani ka Meetha 🍮"], attractions: ["Charminar", "Golconda Fort", "Ramoji Film City", "Chowmahalla Palace", "Salar Jung Museum", "Hussain Sagar Lake"], fun: ["Biryani Tasting Tour", "Lumbini Park Laser Show", "Laad Bazaar Shopping"] },
+    "chennai": { lat: 13.082, lon: 80.270, food: ["Idli & Sambar 🥘", "Chicken 65 🍗", "Filter Kaapi ☕"], attractions: ["Marina Beach", "Kapaleeshwarar Temple", "Fort St. George", "San Thome Basilica", "Government Museum"], fun: ["Pondy Bazaar Shopping", "DakshinaChitra Heritage Walk", "ECR Long Drive"] },
+    "kolkata": { lat: 22.572, lon: 88.363, food: ["Rasgulla ⚪", "Kathi Roll 🌯", "Macher Jhol (Fish Curry) 🐟"], attractions: ["Victoria Memorial", "Howrah Bridge", "Dakshineswar Kali Temple", "Indian Museum", "Belur Math"], fun: ["Park Street Dining", "Tram Ride in Old City", "Princep Ghat Sunset"] },
+    
+    // === INDIAN CITIES (TOURIST HOTSPOTS) ===
+    "jaipur": { lat: 26.912, lon: 75.787, food: ["Dal Baati Churma 🥣", "Ghevar 🍰", "Laal Maas 🍖"], attractions: ["Hawa Mahal", "Amber Fort", "City Palace", "Jantar Mantar", "Nahargarh Fort", "Albert Hall Museum"], fun: ["Chokhi Dhani Cultural Village", "Bapu Bazaar Shopping", "Hot Air Balloon Ride"] },
+    "agra": { lat: 27.176, lon: 78.008, food: ["Agra Petha 🍬", "Bedai & Jalebi 🥞", "Mughlai Curry 🍛"], attractions: ["Taj Mahal", "Agra Fort", "Mehtab Bagh", "Tomb of Itimad-ud-Daulah", "Fatehpur Sikri"], fun: ["Mohabbat-the-Taj Show", "Street Food Walk in Sadar Bazaar", "Sunset Boat Ride on Yamuna"] },
+    "goa": { lat: 15.299, lon: 74.124, food: ["Goan Fish Curry 🍛", "Pork Vindaloo 🍖", "Bebinca 🍰"], attractions: ["Basilica of Bom Jesus", "Fort Aguada", "Chapora Fort", "Dudhsagar Falls", "Se Cathedral"], fun: ["Baga Beach Water Sports", "Mandovi River Casino Cruise", "Anjuna Flea Market"] },
+    "udaipur": { lat: 24.585, lon: 73.712, food: ["Dal Baati 🥣", "Mirchi Bada 🌶️", "Kachori 🍘"], attractions: ["City Palace", "Lake Pichola", "Jag Mandir", "Saheliyon Ki Bari", "Monsoon Palace"], fun: ["Sunset Boat Ride", "Bagore Ki Haveli Folk Dance", "Ropeway to Karni Mata Temple"] },
+    "varanasi": { lat: 25.317, lon: 82.973, food: ["Banarasi Paan 🍃", "Malaiyyo 🥛", "Kachori Sabzi 🍛"], attractions: ["Kashi Vishwanath Temple", "Dashashwamedh Ghat", "Sarnath", "Assi Ghat", "Ramnagar Fort"], fun: ["Ganga Aarti Ceremony", "Morning Boat Ride", "Blue Lassi Shop Visit"] },
+    "kochi": { lat: 9.931, lon: 76.267, food: ["Appam with Stew 🍲", "Karimeen Pollichathu 🐟", "Kerala Prawn Curry 🦐"], attractions: ["Fort Kochi", "Chinese Fishing Nets", "Mattancherry Palace", "Paradesi Synagogue", "Santa Cruz Basilica"], fun: ["Kathakali Dance Performance", "Backwater Houseboat Ride", "Jew Town Spice Shopping"] },
+    "pune": { lat: 18.520, lon: 73.856, food: ["Misal Pav 🥘", "Bhakarwadi 🥨", "Mastani Shake 🥤"], attractions: ["Shaniwar Wada", "Aga Khan Palace", "Sinhagad Fort", "Dagdusheth Halwai Ganpati", "Raja Dinkar Kelkar Museum"], fun: ["Trekking at Vetal Tekdi", "German Bakery & Osho Garden", "Camp Street Shopping"] },
+    "ahmedabad": { lat: 23.022, lon: 72.571, food: ["Khaman Dhokla 🧇", "Fafda & Jalebi 🥨", "Thepla 🥞"], attractions: ["Sabarmati Ashram", "Adalaj Stepwell", "Kankaria Lake", "Sidi Saiyyed Mosque", "Auto World Vintage Car Museum"], fun: ["Manek Chowk Night Food Market", "Law Garden Shopping", "Riverfront Walk"] },
+    "amritsar": { lat: 31.634, lon: 74.872, food: ["Amritsari Kulcha 🌮", "Lassi 🥛", "Makki di Roti & Sarson da Saag 🥘"], attractions: ["Golden Temple", "Jallianwala Bagh", "Wagah Border", "Partition Museum", "Gobindgarh Fort"], fun: ["Heritage Walk", "Village Tour", "Palki Sahib Ceremony"] },
+    "mysore": { lat: 12.295, lon: 76.639, food: ["Mysore Pak 🍰", "Mysore Masala Dosa 🥞", "Ragi Mudde 🍛"], attractions: ["Mysore Palace", "Brindavan Gardens", "Chamundi Hill", "St. Philomena's Church", "Mysore Zoo"], fun: ["Dasara Exhibition (Seasonal)", "Silk Saree Shopping", "Tonga Ride"] },
+    "rishikesh": { lat: 30.086, lon: 78.267, food: ["Aloo Poori 🍛", "Masala Chai ☕", "Momos 🥟"], attractions: ["Lakshman Jhula", "Ram Jhula", "Triveni Ghat", "Beatles Ashram", "Parmarth Niketan"], fun: ["River Rafting", "Ganga Aarti", "Yoga & Meditation Session"] },
+    "shimla": { lat: 31.104, lon: 77.173, food: ["Siddu 🥟", "Chana Madra 🥘", "Thukpa 🍜"], attractions: ["The Ridge", "Mall Road", "Jakhu Temple", "Christ Church", "Kufri"], fun: ["Toy Train Ride", "Ice Skating (Winter)", "Lakkar Bazaar Shopping"] }
+};
+
+const CITIES_BY_REGION = {
+    "North America": ["New York", "Las Vegas", "Los Angeles", "Miami", "San Francisco", "Toronto", "Chicago", "Boston", "Honolulu", "Mexico City"],
+    "Europe": ["London", "Paris", "Rome", "Venice", "Athens", "Barcelona", "Amsterdam", "Vienna", "Prague", "Budapest", "Lisbon", "Berlin", "Munich", "Dublin", "Madrid", "Zurich"],
+    "Asia & Pacific": ["Dubai", "Tokyo", "Seoul", "Bangkok", "Singapore", "Hong Kong", "Bali", "Kuala Lumpur", "Sydney", "Kyoto", "Beijing", "Shanghai", "Hanoi", "Taipei", "Manila"],
+    "Africa, Middle East & South America": ["Cairo", "Cape Town", "Istanbul", "Buenos Aires", "Lima", "Rio de Janeiro"],
+    "India": ["Mumbai", "Delhi", "Bangalore", "Hyderabad", "Chennai", "Kolkata", "Jaipur", "Agra", "Goa", "Udaipur", "Varanasi", "Kochi", "Pune", "Ahmedabad", "Amritsar", "Mysore", "Rishikesh", "Shimla"]
+};
+
+/* ================= STATE ================= */
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let currentUser = JSON.parse(localStorage.getItem("currentUser"));
+let selectedCurrency = "INR";
+let hotel = {}, onwardFlight = null, returnFlight = null;
+let totalDays = 1, currentDay = 1, distances = [], dailyWeather = [];
+let mapInstance = null, hotelLocation = null, airportLocation = null;
+let tripAttractions = [], tripRestaurants = [], tripFunActivities = [];
+let currentTransportIdx = 2;
+
+// Populate Dropdown
+const citySelect = document.getElementById('toCity');
+for (const [region, cities] of Object.entries(CITIES_BY_REGION)) {
+    const group = document.createElement('optgroup');
+    group.label = region;
+    cities.forEach(city => {
+        const opt = document.createElement('option');
+        opt.value = city;
+        opt.innerText = city;
+        group.appendChild(opt);
+    });
+    citySelect.appendChild(group);
+}
+
+/* ================= AUTH ================= */
+if (currentUser) {
+    initializeSession(currentUser);
+}
+
+function initializeSession(user) {
+    authChoice.classList.add("hidden");
+    loginBox.classList.add("hidden");
+    signupBox.classList.add("hidden");
+    home.classList.remove("hidden");
+    document.getElementById("userName").innerText = user.name;
+}
+
+function showLogin(){ authChoice.classList.add("hidden"); loginBox.classList.remove("hidden"); }
+function showSignup(){ authChoice.classList.add("hidden"); signupBox.classList.remove("hidden"); }
+function goBack(c, t){ document.getElementById(c).classList.add("hidden"); document.getElementById(t).classList.remove("hidden"); }
+
+function signup(){ 
+    let name = document.getElementById("signupName").value;
+    let email = document.getElementById("signupEmail").value;
+    let pass = document.getElementById("signupPassword").value;
+    
+    if(!name || !email || !pass) { alert("Please fill all fields"); return; }
+
+    let u = { name: name, email: email, password: pass };
+    users.push(u);
+    localStorage.setItem("users", JSON.stringify(users));
+    localStorage.setItem("currentUser", JSON.stringify(u));
+    
+    initializeSession(u); 
+}
+
+function login(){ 
+    let email = document.getElementById("loginEmail").value;
+    let pass = document.getElementById("loginPassword").value;
+    let u = users.find(x => x.email === email && x.password === pass);
+    
+    if(!u){ alert("User not found"); return; }
+    
+    localStorage.setItem("currentUser", JSON.stringify(u));
+    initializeSession(u); 
+}
+
+function guest(){ 
+    let u = { name: "Guest" };
+    localStorage.setItem("currentUser", JSON.stringify(u));
+    initializeSession(u); 
+}
+
+function logout(){ localStorage.clear(); location.reload(); }
+
+/* ================= GEOLOCATION ================= */
+function getUserLocation() {
+    const fromInput = document.getElementById("fromCity");
+    
+    if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser.");
+        return;
+    }
+
+    fromInput.placeholder = "Locating...";
+    fromInput.value = "";
+
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1`);
+                const data = await response.json();
+                
+                const address = data.address;
+                const cityName = address.city || address.town || address.village || address.state_district || "Unknown Location";
+                
+                fromInput.value = cityName;
+            } catch (error) {
+                console.error("Reverse Geocoding Error: ", error);
+                alert("Could not determine city name from coordinates.");
+                fromInput.placeholder = "Source City (e.g., London)";
+            }
+        },
+        (error) => {
+            console.error("Geolocation Error: ", error);
+            alert("Location access denied or unavailable. Please type your city manually.");
+            fromInput.placeholder = "Source City (e.g., London)";
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+    );
+}
+
+/* ================= FLOW ================= */
+async function goToHotels(){
+  const dest = toCity.value;
+  if(!dest){ alert("Please select a destination city"); return; }
+  if(document.getElementById("fromCity").value.toLowerCase() === dest.toLowerCase()){ alert("Source and Destination must be different"); return; }
+  if(!document.getElementById("days").value || document.getElementById("days").value<1){ alert("Enter valid days"); return; }
+  
+  selectedCurrency = currencySelect.value; 
+  totalDays = +document.getElementById("days").value;
+  
+  home.classList.add("hidden"); 
+  hotels.classList.remove("hidden"); 
+  
+  document.getElementById("hotelLoading").style.display = "block";
+  document.getElementById("hotelOptions").innerHTML = "";
+  
+  await loadRealHotels(dest);
+}
+
+async function loadRealHotels(city){
+  const realHotels = await fetchOSMData(city, "hotel");
+  
+  let hotelsToDisplay = [];
+
+  if(realHotels.length > 0) {
+      realHotels.sort(() => 0.5 - Math.random());
+      
+      hotelsToDisplay = realHotels.slice(0, 3).map(h => {
+          return {
+              name: h.name,
+              lat: h.lat,
+              lon: h.lon,
+              price: 150000 + Math.floor(Math.random() * 250000),
+              img: HOTEL_IMAGES[Math.floor(Math.random() * HOTEL_IMAGES.length)]
+          };
+      });
+  } else {
+      const shuffledFallback = [...FALLBACK_HOTELS].sort(() => 0.5 - Math.random());
+      hotelsToDisplay = shuffledFallback.slice(0, 3).map(h => ({
+         ...h,
+         price: 150000 + Math.floor(Math.random() * 250000), 
+         img: HOTEL_IMAGES[Math.floor(Math.random() * HOTEL_IMAGES.length)]
+      }));
+  }
+
+  document.getElementById("hotelLoading").style.display = "none";
+  renderHotelOptions(hotelsToDisplay);
+}
+
+function renderHotelOptions(list){
+  const container = document.getElementById("hotelOptions");
+  container.innerHTML = "";
+  
+  list.forEach(h => {
+    const hotelReviews = [...REVIEWS_POOL].sort(()=>0.5-Math.random()).slice(0,3);
+    let reviewsHTML = "";
+    hotelReviews.forEach(r => {
+        reviewsHTML += `<div class="review-item"><span class="stars">★★★★★</span> <b>${r.user}:</b> <i>"${r.text}"</i></div>`;
+    });
+
+    container.innerHTML += `
+      <div class="option" style="display:block">
+        <div class="hotel-header">
+           <div><b style="font-size:1.1em">${h.name}</b><br><span style="color:var(--text-sub);font-size:0.9em">Includes Breakfast</span></div>
+           <div style="text-align:right"><b style="font-size:1.2em;color:var(--primary)">${currencyData[selectedCurrency].symbol}${convert(h.price)}</b><br><span style="font-size:12px;color:#999">per night</span></div>
+        </div>
+        
+        <div class="reviews-box">
+            <h4 style="margin:0 0 5px 0; font-size:12px; text-transform:uppercase;">Guest Reviews</h4>
+            ${reviewsHTML}
+        </div>
+
+        <button style="margin-top:15px" onclick='selectHotel(${JSON.stringify(h)})'>Select Hotel</button>
+      </div>`;
+  });
+}
+
+function selectHotel(h){ hotel = h; hotels.classList.add("hidden"); flights.classList.remove("hidden"); loadFlights(); }
+
+function loadFlights(){
+  flightOptions.innerHTML = "";
+  const arrTimes = ["09:00 AM", "10:30 AM", "11:45 AM"];
+  const depTimes = ["04:00 PM", "06:15 PM", "08:30 PM"];
+  
+  for(let i=0; i<2; i++){
+    let price = 25000 + Math.floor(Math.random() * 60000);
+    let time = arrTimes[i % arrTimes.length];
+    let airline = AIRLINES[Math.floor(Math.random() * AIRLINES.length)];
+    let flightObj = { price: price, time: time, type: "onward", airline: airline };
+    flightOptions.innerHTML += `
+    <div class="option">
+        <div>
+            <span style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase">${airline}</span><br>
+            <span>✈️ Onward (Landing)</span> <b>${time}</b>
+        </div>
+        <div style="text-align:right">
+            <b>${currencyData[selectedCurrency].symbol}${convert(price)}</b>
+            <button class="secondary" onclick='selectFlight(${JSON.stringify(flightObj)}, this)'>Select</button>
+        </div>
+    </div>`;
+  }
+  for(let i=0; i<2; i++){
+    let price = 25000 + Math.floor(Math.random() * 60000);
+    let time = depTimes[i % depTimes.length];
+    let airline = AIRLINES[Math.floor(Math.random() * AIRLINES.length)];
+    let flightObj = { price: price, time: time, type: "return", airline: airline };
+    flightOptions.innerHTML += `
+    <div class="option">
+        <div>
+            <span style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase">${airline}</span><br>
+            <span>🔁 Return (Takeoff)</span> <b>${time}</b>
+        </div>
+        <div style="text-align:right">
+            <b>${currencyData[selectedCurrency].symbol}${convert(price)}</b>
+            <button class="secondary" onclick='selectFlight(${JSON.stringify(flightObj)}, this)'>Select</button>
+        </div>
+    </div>`;
+  }
+}
+
+function selectFlight(fObj, btn){
+    if(fObj.type === 'onward') onwardFlight = fObj;
+    if(fObj.type === 'return') returnFlight = fObj;
+    let parent = btn.parentElement.parentElement.parentElement;
+    let allBtns = parent.querySelectorAll(`button[onclick*='${fObj.type}']`);
+    allBtns.forEach(b => { b.style.background = "#e5e7eb"; b.style.color = "#374151"; b.innerText = "Select"; });
+    btn.style.background = "#10b981"; btn.style.color = "white"; btn.innerText = "Selected ✓";
+}
+
+/* ================= API (Nominatim) ================= */
+async function fetchOSMData(city, category) {
+    try {
+        let q = "";
+        if(category === 'tourism') q = `tourism=attraction in ${city}`;
+        else if(category === 'restaurant') q = `amenity=restaurant in ${city}`;
+        else if(category === 'hotel') q = `tourism=hotel in ${city}`;
+        else if(category === 'leisure') q = `leisure=park in ${city}`; 
+        else if(category === 'city_center') q = `${city} city`; 
+        
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=20&addressdetails=1`);
+        const data = await response.json();
+        
+        return data.map(item => ({ 
+            name: item.display_name.split(',')[0], 
+            lat: parseFloat(item.lat), 
+            lon: parseFloat(item.lon) 
+        }));
+    } catch (e) { 
+        console.error("OSM Fetch Error: ", e);
+        return []; 
+    }
+}
+
+function ensureEnoughData(array, requiredCount, fillerSource) {
+    if(array.length < requiredCount) {
+        let fillersNeeded = requiredCount - array.length;
+        let shuffledFillers = [...fillerSource].sort(() => 0.5 - Math.random());
+        
+        for(let i=0; i < fillersNeeded; i++) {
+            const baseName = shuffledFillers[i % shuffledFillers.length];
+            const uniqueName = i >= shuffledFillers.length ? `${baseName} ${Math.ceil(i/shuffledFillers.length)+1}` : baseName;
+
+            array.push({
+                name: uniqueName,
+                lat: hotelLocation.lat + (Math.random() - 0.5) * 0.01,
+                lon: hotelLocation.lon + (Math.random() - 0.5) * 0.01
+            });
+        }
+    }
+    return array;
+}
+
+async function confirmFlights(){
+  if(!onwardFlight || !returnFlight){ alert("Please select both flights"); return; }
+  
+  document.getElementById("loadingOverlay").classList.remove("hidden");
+  
+  const city = toCity.value.trim(); 
+  document.getElementById("loadCityName").innerText = city;
+  
+  const cityData = await fetchOSMData(city, "city_center");
+  let baseLat = 0, baseLon = 0;
+
+  if (cityData && cityData.length > 0) {
+      baseLat = cityData[0].lat;
+      baseLon = cityData[0].lon;
+  } else {
+      const cityKey = city.toLowerCase();
+      if (FAMOUS_CITIES[cityKey]) {
+          baseLat = FAMOUS_CITIES[cityKey].lat;
+          baseLon = FAMOUS_CITIES[cityKey].lon;
+      } else {
+          alert("Could not locate city via API. Please try again.");
+          document.getElementById("loadingOverlay").classList.add("hidden");
+          return;
+      }
+  }
+
+  if(hotel.lat && hotel.lon) {
+      hotelLocation = { lat: hotel.lat, lon: hotel.lon };
+  } else {
+      hotelLocation = { lat: baseLat, lon: baseLon };
+  }
+  
+  airportLocation = { lat: hotelLocation.lat + 0.15, lon: hotelLocation.lon + 0.15, name: city + " Int'l Airport" };
+
+  let restaurants = await fetchOSMData(city, "restaurant");
+  let attractions = await fetchOSMData(city, "tourism");
+  let funActivities = await fetchOSMData(city, "leisure");
+
+  tripAttractions = ensureEnoughData(attractions, 50, ATTRACTION_FILLERS);
+  tripRestaurants = ensureEnoughData(restaurants, 50, RESTAURANT_FILLERS);
+  tripFunActivities = ensureEnoughData(funActivities, 30, ATTRACTION_FILLERS); 
+
+  tripAttractions.sort(()=>0.5-Math.random()); 
+  tripRestaurants.sort(()=>0.5-Math.random()); 
+  tripFunActivities.sort(()=>0.5-Math.random());
+
+  document.getElementById("loadingOverlay").classList.add("hidden");
+  flights.classList.add("hidden");
+  plan.classList.remove("hidden");
+  initTrip();
+}
+
+/* ================= TRIP LOGIC ================= */
+function initTrip(){
+  distances = []; dailyWeather = [];
+  for(let i=0; i<totalDays; i++){
+    let w = weatherTypes[Math.floor(Math.random()*weatherTypes.length)];
+    let temp = Math.floor(Math.random()*(w.max-w.min+1))+w.min;
+    dailyWeather.push({...w, temp});
+    distances.push(10+Math.floor(Math.random()*15));
+  }
+  currentDay = 1;
+  renderTransportSelector();
+  renderFoodGuide(); 
+  showDay(); showCost(); renderHotel();
+}
+
+function renderFoodGuide() {
+    const cityKey = toCity.value.trim().toLowerCase();
+    const cityData = FAMOUS_CITIES[cityKey];
+    const foodDiv = document.getElementById("foodGuide");
+    
+    const foods = cityData && cityData.food ? cityData.food : ["Local Street Food 🥘", "Traditional Cuisine 🍲", "Popular Sweets 🍰"];
+    
+    let html = `<h3 style="font-size:16px; margin-bottom:10px;">🍽️ Local Delicacies</h3>`;
+    html += `<div style="display:flex; flex-direction:column; gap:8px;">`;
+    
+    foods.forEach(item => {
+        html += `
+            <div style="display:flex; align-items:center; gap:10px; background:#f9fafb; padding:8px; border-radius:8px; border:1px solid #e5e7eb;">
+                <span style="font-size:14px; font-weight:600; color:var(--text-main)">${item}</span>
+            </div>`;
+    });
+    html += `</div>`;
+    foodDiv.innerHTML = html;
+}
+
+function showDay(){
+  document.getElementById("dayNum").innerText = currentDay;
+  const w = dailyWeather[currentDay-1];
+  const s = currencyData[selectedCurrency].symbol;
+  const selectedT = TRANSPORT_OPTS[currentTransportIdx];
+  
+  let html = `
+    <div style="background:linear-gradient(135deg, #e0e7ff 0%, #f3f4f6 100%);padding:15px;border-radius:12px;margin-bottom:25px;display:flex;align-items:center;gap:15px;border:1px solid #c7d2fe">
+        <div style="font-size:32px;background:white;width:60px;height:60px;display:flex;align-items:center;justify-content:center;border-radius:50%;">${w.emoji}</div>
+        <div><b style="font-size:18px;color:var(--text-main)">${w.type}</b><br><span style="font-size:14px;color:var(--text-sub)">High: ${w.temp}°C</span></div>
+    </div>`;
+
+  let mapPoints = []; 
+  
+  let attIdx = (currentDay - 1) * 2; 
+  let foodIdx = (currentDay - 1) * 2;
+  
+  const att1 = tripAttractions[attIdx % tripAttractions.length];
+  const att2 = tripAttractions[(attIdx+1) % tripAttractions.length];
+  const lunch = tripRestaurants[foodIdx % tripRestaurants.length];
+  const dinner = tripRestaurants[(foodIdx+1) % tripRestaurants.length];
+  const funAct = tripFunActivities[(currentDay-1) % tripFunActivities.length]; 
+
+  if(currentDay === 1){
+    html += `
+        <div class="timeline-item airport"><span class="time">${onwardFlight.time}</span><span class="activity">🛬 Land at <b>${airportLocation.name}</b></span><span class="meta">Via ${onwardFlight.airline}</span></div>
+        <div class="timeline-item hotel"><span class="time">12:30 PM</span><span class="activity">🏨 Check-in at <b>${hotel.name}</b></span></div>
+        <div class="timeline-item"><span class="time">01:30 PM</span><span class="activity">🍽️ Lunch at <b>${lunch.name}</b></span><span class="meta">Est. Cost: ${s}${convert(COSTS.LUNCH)}/person</span></div>
+        <div class="timeline-item"><span class="time">03:30 PM</span><span class="activity">📸 Visit <b>${att1.name}</b></span><span class="meta">Entry Ticket: ${s}${convert(COSTS.ENTRY)}/person</span></div>
+        <div class="timeline-item fun"><span class="time">06:00 PM</span><span class="activity">🎡 Experience: <b>${funAct.name}</b></span><span class="meta">Activity Cost: ${s}${convert(COSTS.ACTIVITY)}/person</span></div>
+        <div class="timeline-item"><span class="time">08:00 PM</span><span class="activity">🍷 Dinner at <b>${dinner.name}</b></span><span class="meta">Est. Cost: ${s}${convert(COSTS.DINNER)}/person</span></div>`;
+    mapPoints = [{lat: hotelLocation.lat, lon: hotelLocation.lon, title:"🏨 Hotel"}, {lat: att1.lat, lon: att1.lon, title:"📸 " + att1.name}, {lat: funAct.lat, lon: funAct.lon, title:"🎡 " + funAct.name}];
+  } else if(currentDay === totalDays){
+    html += `
+        <div class="timeline-item"><span class="time">08:00 AM</span><span class="activity">🍳 Breakfast</span><span class="meta">Included in Hotel</span></div>
+        
+        <div class="timeline-item"><span class="time">10:00 AM</span><span class="activity">📸 Final Visit: <b>${att1.name}</b></span><span class="meta">Entry Ticket: ${s}${convert(COSTS.ENTRY)}/person</span></div>
+        
+        <div class="timeline-item"><span class="time">12:30 PM</span><span class="activity">🍽️ Lunch at <b>${lunch.name}</b></span><span class="meta">Est. Cost: ${s}${convert(COSTS.LUNCH)}/person</span></div>
+        
+        <div class="timeline-item hotel"><span class="time">02:00 PM</span><span class="activity">🏨 Check-out from <b>${hotel.name}</b></span></div>
+        
+        <div class="timeline-item transport"><span class="time">02:30 PM</span><span class="activity">🚖 Travel to Airport</span><span class="meta">Transfer via <b>${selectedT.name}</b></span></div>
+        
+        <div class="timeline-item airport"><span class="time">${returnFlight.time}</span><span class="activity">🛫 Flight Departure</span><span class="meta">Via ${returnFlight.airline}</span></div>`;
+    
+    mapPoints = [
+        {lat: hotelLocation.lat, lon: hotelLocation.lon, title:"🏨 Hotel"}, 
+        {lat: att1.lat, lon: att1.lon, title:"📸 " + att1.name},
+        {lat: lunch.lat, lon: lunch.lon, title:"🍽️ Lunch"},
+        {lat: airportLocation.lat, lon: airportLocation.lon, title:"✈️ Airport"}
+    ];
+  } else {
+    html += `
+        <div class="timeline-item"><span class="time">08:30 AM</span><span class="activity">🍳 Breakfast</span><span class="meta">Included in Hotel</span></div>
+        <div class="timeline-item"><span class="time">10:00 AM</span><span class="activity">📸 Visit <b>${att1.name}</b></span><span class="meta">Entry Ticket: ${s}${convert(COSTS.ENTRY)}/person</span></div>
+        <div class="timeline-item"><span class="time">01:00 PM</span><span class="activity">🍽️ Lunch at <b>${lunch.name}</b></span><span class="meta">Est. Cost: ${s}${convert(COSTS.LUNCH)}/person</span></div>
+        <div class="timeline-item"><span class="time">03:30 PM</span><span class="activity">🗺️ Explore <b>${att2.name}</b></span><span class="meta">Entry Ticket: ${s}${convert(COSTS.ENTRY)}/person</span></div>
+        <div class="timeline-item fun"><span class="time">06:00 PM</span><span class="activity">🎡 Experience: <b>${funAct.name}</b></span><span class="meta">Activity Cost: ${s}${convert(COSTS.ACTIVITY)}/person</span></div>
+        <div class="timeline-item"><span class="time">08:00 PM</span><span class="activity">🍷 Dinner at <b>${dinner.name}</b></span><span class="meta">Est. Cost: ${s}${convert(COSTS.DINNER)}/person</span></div>`;
+    mapPoints = [{lat: hotelLocation.lat, lon: hotelLocation.lon, title:"🏨 Hotel"}, {lat: att1.lat, lon: att1.lon, title:"📸 " + att1.name}, {lat: att2.lat, lon: att2.lon, title:"🗺️ " + att2.name}, {lat: funAct.lat, lon: funAct.lon, title:"🎡 " + funAct.name}];
+  }
+
+  dayContainer.innerHTML = html;
+  setTimeout(() => updateMap(mapPoints), 100);
+
+  let navHTML = `<button class="secondary" onclick="prevDay()" ${currentDay===1?'disabled style="opacity:0.5"':''}>⬅ Previous</button>`;
+  if(currentDay < totalDays){ navHTML += `<button onclick="nextDay()">Next Day ▶</button>`; regenContainer.innerHTML = ""; } 
+  else { navHTML += `<button disabled style="opacity:0.5;background:#e5e7eb;color:#999">Next Day ▶</button>`; regenContainer.innerHTML = `<button onclick="location.reload()" style="background:#ea580c">Start New Trip 🔄</button>`; }
+  navBtns.innerHTML = navHTML;
+}
+
+function updateMap(points){
+    if(mapInstance) mapInstance.remove();
+    const first = points[0];
+    mapInstance = L.map('map').setView([first.lat, first.lon], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        subdomains: 'abcd',
+        maxZoom: 19
+    }).addTo(mapInstance);
+    
+    const latlngs = []; points.forEach(p => { L.marker([p.lat, p.lon]).addTo(mapInstance).bindPopup(p.title); latlngs.push([p.lat, p.lon]); });
+    if(latlngs.length > 1) { L.polyline(latlngs, {color:'blue', weight: 4, opacity: 0.7}).addTo(mapInstance); mapInstance.fitBounds(L.latLngBounds(latlngs), {padding:[50,50]}); }
+}
+
+function nextDay(){ if(currentDay < totalDays){ currentDay++; showDay(); } }
+function prevDay(){ if(currentDay > 1){ currentDay--; showDay(); } }
+
+/* ================= TRANSPORT & COST ================= */
+function renderTransportSelector(){
+    const tContainer = document.getElementById("transportSelector");
+    tContainer.innerHTML = "";
+    TRANSPORT_OPTS.forEach((opt, idx) => {
+        tContainer.innerHTML += `
+            <div class="transport-card ${idx === currentTransportIdx ? 'active' : ''}" onclick="changeTransport(${idx})">
+                <span class="t-icon">${opt.icon}</span>
+                <span class="t-name">${opt.name}</span>
+                <span class="t-price">Rate: ${currencyData[selectedCurrency].symbol}${convert(opt.rate)}/km</span>
+            </div>
+        `;
+    });
+}
+
+function changeTransport(idx){
+    currentTransportIdx = idx;
+    renderTransportSelector();
+    showCost();
+    showDay();
+}
+
+function showCost(){
+  const s = currencyData[selectedCurrency].symbol;
+  const fullDays = totalDays - 2 > 0 ? totalDays - 2 : 0; 
+  
+  const attractionCost = (fullDays * 2 * COSTS.ENTRY) + (1 * COSTS.ENTRY) + (1 * COSTS.ENTRY); 
+  const activityCost = (fullDays + 1) * COSTS.ACTIVITY; 
+  const foodCost = (fullDays * (COSTS.LUNCH + COSTS.DINNER)) + (COSTS.LUNCH + COSTS.DINNER) + (COSTS.LUNCH); 
+  
+  const selectedT = TRANSPORT_OPTS[currentTransportIdx];
+  const totalDist = distances.reduce((a,b)=>a+b,0);
+  const transportCost = totalDist * selectedT.rate;
+
+  const total = (hotel.price * totalDays) + onwardFlight.price + returnFlight.price + attractionCost + activityCost + foodCost + transportCost;
+
+  costBox.innerHTML = `
+    <h3 style="margin-bottom:15px;color:var(--text-main)">💰 Est. Cost Breakdown</h3>
+    <div class="cost-row"><span>🏨 Hotel (${totalDays} nights):</span> <b>${s}${convert(hotel.price * totalDays)}</b></div>
+    <div class="cost-row"><span>✈️ Flights (Round):</span> <b>${s}${convert(onwardFlight.price + returnFlight.price)}</b></div>
+    <div class="cost-row"><span>🗺️ Attractions:</span> <b>${s}${convert(attractionCost)}</b></div>
+    <div class="cost-row"><span>🎡 Fun Activities:</span> <b>${s}${convert(activityCost)}</b></div>
+    <div class="cost-row"><span>🍽️ Food & Dining:</span> <b>${s}${convert(foodCost)}</b></div>
+    <div class="cost-row" style="color:var(--primary)"><span>🚖 ${selectedT.name} (${totalDist} km):</span> <b>${s}${convert(transportCost)}</b></div>
+    <div class="cost-total"><span>Total:</span> <span>${s}${convert(total)}</span></div>
+  `;
+}
+
+function renderHotel(){ hotelSummary.innerHTML = `<h4 style="margin:0 0 10px 0;font-size:12px;color:var(--text-sub);">ACCOMMODATION</h4><img src="${hotel.img}"><b style="font-size:1.1em">${hotel.name}</b>`; }
+function convert(v){ return Math.round(v * currencyData[selectedCurrency].rate); }
+
+function convertCurrency(){
+  const a = parseFloat(document.getElementById('amount').value); if(isNaN(a)) return document.getElementById('conversionResult').innerText = "";
+  
+  const rates = {};
+  for(let key in currencyData) rates[key] = (1 / currencyData[key].rate);
+
+  let valInINR = document.getElementById('fromCur').value === 'INR' ? a : a * rates[document.getElementById('fromCur').value];
+  let finalVal = document.getElementById('toCur').value === 'INR' ? valInINR : valInINR / rates[document.getElementById('toCur').value];
+
+  const symbol = currencyData[document.getElementById('toCur').value].symbol || '';
+  document.getElementById('conversionResult').innerText = `${symbol} ${finalVal.toFixed(2)}`;
+}
+</script>
+</body>
+</html>
